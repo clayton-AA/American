@@ -938,7 +938,7 @@ function buildHTML(data) {
 </div>
 <div class="scope-hero">
   <h2>Smart Device Add-Ons</h2>
-  <p>Optional protection &amp; control devices for ${facility}, installed by American Air. Billed separately from the service agreement amount.</p>
+  <p>Optional protection &amp; control devices for ${facility}. Equipment pricing &mdash; billed separately from the service agreement amount.</p>
 </div>
 <table class="ao-table">
   <thead><tr><th>Device</th><th class="num">Qty</th><th class="num">Unit Price</th><th class="num">Total</th></tr></thead>
@@ -947,7 +947,8 @@ function buildHTML(data) {
   </tbody>
   <tfoot><tr><td colspan="3">Add-Ons Total &mdash; one-time</td><td class="num">$${aoTotal.toLocaleString()}</td></tr></tfoot>
 </table>
-<p style="font-size:10px;color:#777;font-style:italic;margin-top:10px;">Devices are installed and connected by American Air and tie into the Smart Signal platform where applicable. Add-on pricing is invoiced once at installation.</p>
+<div class="bp-shared"><strong>Pricing does not include labor to install.</strong> Installation labor is quoted separately.</div>
+<p style="font-size:10px;color:#777;font-style:italic;margin-top:10px;">Devices are connected and configured by American Air and tie into the Smart Signal platform where applicable.</p>
 ` : '';
 
   // ── Smart Signal page markup (depends on aoRows for its cross-reference) ──

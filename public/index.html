@@ -576,7 +576,7 @@
 
     <div class="section">
       <div class="section-title">Add-On Devices <span style="font-size:10px;background:var(--light-blue);color:var(--blue);padding:1px 5px;border-radius:6px;">DEVICES</span></div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Smart protection &amp; control devices, installed one-time. Set quantities to add them to the proposal.</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Smart protection &amp; control devices. Set quantities to add them to the proposal. Equipment pricing only &mdash; install labor is not included.</div>
       <div id="ao-rows"></div>
       <div class="calc-note" id="ao-summary" style="margin-top:8px;"></div>
     </div>
@@ -1009,7 +1009,7 @@ function refresh() {
       <div class="preview-eq-title">Add-On Devices<span class="preview-eq-badge">one-time</span></div>
       <div style="border:1px solid var(--mid-blue);border-top:none;border-radius:0 0 6px 6px;padding:10px 14px;font-size:12px;color:#555;">
         ${aoPrev.map(a => `${a.qty} × ${a.label} — $${(a.qty * a.price).toLocaleString()}`).join('<br>')}
-        <br><strong>Total: $${aoTot.toLocaleString()} one-time</strong>
+        <br><strong>Total: $${aoTot.toLocaleString()} one-time</strong> <span style="color:#999;">· labor to install not included</span>
       </div>
     </div>`;
   }
@@ -1355,12 +1355,16 @@ function applySmartSignalState(ss) {
 // Fixed catalog; rows with qty > 0 go to the PDF as a line-item table on its
 // own page after the signature page (DocuSign page-3 coordinates never move).
 const ADDON_CATALOG = [
-  { id: 'sump',   label: 'Sump Pump Controller',     price: 349 },
-  { id: 't25',    label: 'T-25 Stat',                price: 198 },
-  { id: 'hdsw',   label: 'Heavy Duty Smart Switch',  price: 125 },
-  { id: 'lsw',    label: 'In-Wall Light Switch',     price: 69  },
-  { id: 'wsense', label: 'Water Sensor',             price: 64  },
-  { id: 'wvalve', label: 'Smart Water Valve & Meter', price: 679 },
+  { id: 'sump',     label: 'Sump Pump Controller',          price: 349 },
+  { id: 't25',      label: 'T-25 Stat',                     price: 198 },
+  { id: 'hdsw',     label: 'Heavy Duty Smart Switch',       price: 125 },
+  { id: 'lsw',      label: 'In-Wall Light Switch',          price: 69  },
+  { id: 'wsense',   label: 'Water Sensor',                  price: 64  },
+  { id: 'wvalve',   label: 'Smart Water Valve & Meter',     price: 679 },
+  { id: 'shutoff',  label: 'Automatic Water Shutoff Valve', price: 734 },
+  { id: 'incam',    label: 'Indoor Camera',                 price: 175 },
+  { id: 'outcam',   label: 'Outdoor Camera',                price: 375 },
+  { id: 'solarcam', label: 'Solar Powered Camera',          price: 792 },
 ];
 
 function buildAddonRows() {
