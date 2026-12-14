@@ -202,22 +202,27 @@ excludes it.
   just without an option. Webhook gotcha: the global `express.json()`
   parses the body before the route's `express.raw` — parse `req.body`
   by shape, never assume a Buffer.
-- **SHIELD Base+:** a toggle section on the New Proposal form (`bp-on`,
-  `bp-sqft`, `bp-extra`; state in `basePlusOn`, math in `basePlusCalc()`).
-  $25 per started 5,000 sq ft block per month, one thermostat included per
-  block; additional thermostats are $249 + 0.5 hr at the calculator labor
-  rate, one-time. The payload carries the computed `basePlus` object (both
-  send paths), the server stores it on the log entry, and the PDF renders it
-  as its OWN PAGE after the signature page — never before page 3, or the
-  hand-tuned DocuSign tab coordinates shift. The page is a Better/Best
-  comparison (`.bp-grid`/`.bp-card` styles): Base+ (monitoring only, hard
-  monthly price) beside a highlighted SHIELD Premier card (= Base+ plus the
-  maintenance agreement, pointing at the Service Agreement Options page for
-  the maintenance price). Additional-thermostat pricing sits below as a
-  shared bar that applies to either option. Persisted in drafts/formState
-  as raw inputs (`bp {on, sqft, extra}`) via `applyBasePlusState()`;
-  `basePlusOk()` blocks generate/DocuSign when toggled on without square
-  footage. The Won tab shows a Base+ line when present.
+- **Smart Signal** (replaced SHIELD Base+ 2026-12-14): a toggle section on
+  the New Proposal form (`ss-on`, `ss-stats`, `ss-stat-price` default 289,
+  `ss-show-monthly`, `ss-monthly` default 24.99; state `smartSignalOn`,
+  math `smartSignalCalc()`). Building 36 (Alarm.com) smart thermostats +
+  monitoring: editable per-thermostat install price and monthly price; the
+  "show monthly" checkbox swaps the PDF's monthly card between the $ figure
+  and a "quoted separately" card with no $. `SS_STANDALONE_MONTHLY = 99.99`
+  (defined in BOTH files — keep in sync) is struck through next to the
+  quoted monthly when the quoted rate beats it ("your rate with a SHIELD
+  agreement"). Payload `smartSignal {stats, statPrice, statsTotal,
+  showMonthly, monthly}` on both send paths; stored on the log entry; PDF
+  renders it as its OWN PAGE after the signature page — never before
+  page 3, or the hand-tuned DocuSign tab coordinates shift — explainer
+  grid (`.ss-grid`) + "Simple Pricing" cards (`.ss-price-*`), built AFTER
+  `aoRows` because it cross-references the add-ons page when devices are
+  quoted. Persisted in drafts/formState as raw inputs (`ss {on, stats,
+  statPrice, showMonthly, monthly}`) via `applySmartSignalState()`;
+  `smartSignalOk()` blocks generate/DocuSign when on with missing numbers.
+  Won cards show a Smart Signal line, plus legacy `basePlus` /
+  `addonMonitoring` lines for proposals won before the switch (display
+  only — all Base+ form/server code is gone).
 - **Add-on devices:** quantity-based one-time smart devices (`ADDON_CATALOG`
   in index.html: sump pump controller $349, T-25 stat $198, heavy duty smart
   switch $125, in-wall light switch $69, water sensor $64, smart water valve
@@ -226,15 +231,13 @@ excludes it.
   Qty > 0 rows go in the payload as `addons [{id,label,price,qty}]` on both
   send paths; the server stores the array on the log entry and renders a
   line-item table (`.ao-table`) as its own page after the Base+ page — same
-  rule: never before page 3. An optional `ao-mon` checkbox adds a flat
-  $25/month SHIELD device monitoring rider — sent as
-  `addonMonitoring {monthly: 25}`, stored on the log entry, rendered as a
-  `.bp-shared` box under the device table (page renders for monitoring
-  even with zero devices). Persisted in drafts/formState as a qty map +
-  flag (`ao {id: qty}`, `aoMon`) via `applyAddonsState(ao, mon)`; prices
-  live only in the frontend catalog, the server renders whatever
-  labels/prices arrive (escaped). The Won tab shows a
-  device-count/total/monitoring line when present.
+  rule: never before page 3. Persisted in drafts/formState as a qty map
+  (`ao {id: qty}`) via `applyAddonsState()`; prices live only in the
+  frontend catalog, the server renders whatever labels/prices arrive
+  (escaped). The Won tab shows a device-count/total line when present.
+  (The 2026-11 `ao-mon` $25/mo monitoring rider was removed 2026-12-14 —
+  Smart Signal is the monitoring now; old log entries keep their stored
+  `addonMonitoring` and still display on Won cards.)
 - **Mark Won:** the Dashboard's Mark Won button opens a modal
   (`openWonModal()`) asking which plan/term the customer signed for; the
   choice is stored as `wonOption {plan, term, price}` on the log entry via

@@ -552,17 +552,25 @@
     </div>
 
     <div class="section">
-      <div class="section-title">SHIELD Base+ <span style="font-size:10px;background:var(--light-blue);color:var(--blue);padding:1px 5px;border-radius:6px;">MONITORING</span></div>
+      <div class="section-title">Smart Signal <span style="font-size:10px;background:var(--light-blue);color:var(--blue);padding:1px 5px;border-radius:6px;">MONITORING</span></div>
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:0;">
-        <input type="checkbox" id="bp-on" onchange="toggleBasePlus(this.checked)" style="width:16px;height:16px;accent-color:var(--blue);">
-        <span style="font-size:13px;color:var(--gray);">Quote SHIELD Base+ — $25 per 5,000 sq ft / month</span>
+        <input type="checkbox" id="ss-on" onchange="toggleSmartSignal(this.checked)" style="width:16px;height:16px;accent-color:var(--blue);">
+        <span style="font-size:13px;color:var(--gray);">Quote Smart Signal — smart thermostats, monitoring &amp; safeguards</span>
       </label>
-      <div id="bp-fields" style="display:none;margin-top:10px;">
-        <label class="req">Building square footage</label>
-        <input type="number" id="bp-sqft" min="1" step="500" placeholder="e.g. 20000" oninput="this.classList.remove('invalid'); refresh()">
-        <label style="margin-top:10px;">Additional thermostats (beyond included)</label>
-        <input type="number" id="bp-extra" min="0" max="99" step="1" value="0" oninput="refresh()">
-        <div class="calc-note" id="bp-summary" style="margin-top:8px;"></div>
+      <div id="ss-fields" style="display:none;margin-top:10px;">
+        <label class="req">Number of thermostats</label>
+        <input type="number" id="ss-stats" min="1" max="500" step="1" placeholder="e.g. 8" oninput="this.classList.remove('invalid'); refresh()">
+        <label style="margin-top:10px;" class="req">Price per thermostat, installed ($)</label>
+        <input type="number" id="ss-stat-price" min="0" step="1" value="289" oninput="this.classList.remove('invalid'); refresh()">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:10px;">
+          <input type="checkbox" id="ss-show-monthly" checked onchange="refresh()" style="width:16px;height:16px;accent-color:var(--blue);">
+          <span style="font-size:13px;color:var(--gray);">Show monthly price on the proposal</span>
+        </label>
+        <div id="ss-monthly-wrap">
+          <label class="req" style="margin-top:8px;">Monthly price ($/mo, covers every thermostat)</label>
+          <input type="number" id="ss-monthly" min="0" step="0.01" value="24.99" oninput="this.classList.remove('invalid'); refresh()">
+        </div>
+        <div class="calc-note" id="ss-summary" style="margin-top:8px;"></div>
       </div>
     </div>
 
@@ -570,10 +578,6 @@
       <div class="section-title">Add-On Devices <span style="font-size:10px;background:var(--light-blue);color:var(--blue);padding:1px 5px;border-radius:6px;">DEVICES</span></div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Smart protection &amp; control devices, installed one-time. Set quantities to add them to the proposal.</div>
       <div id="ao-rows"></div>
-      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:8px;">
-        <input type="checkbox" id="ao-mon" onchange="refresh()" style="width:16px;height:16px;accent-color:var(--blue);">
-        <span style="font-size:13px;color:var(--gray);">Include SHIELD device monitoring &mdash; $25 / month</span>
-      </label>
       <div class="calc-note" id="ao-summary" style="margin-top:8px;"></div>
     </div>
 
@@ -886,28 +890,27 @@ function refresh() {
   const annual1 = parseFloat(document.getElementById('p-1-a').value) || 0;
   document.getElementById('prev-annual').textContent = annual1 ? '$' + Math.round(annual1).toLocaleString() : '—';
 
-  // SHIELD Base+ live summary under its inputs (updates even with no equipment)
-  const bp = basePlusCalc();
-  const bpSummaryEl = document.getElementById('bp-summary');
-  if (bpSummaryEl) {
-    bpSummaryEl.textContent = !bp ? '' : bp.invalid
-      ? 'Enter square footage to price Base+.'
-      : `${bp.blocks} × 5,000 sq ft → $${bp.monthly}/mo · ${bp.includedStats} thermostat${bp.includedStats > 1 ? 's' : ''} included`
-        + (bp.extraStats ? ` · ${bp.extraStats} additional @ $${bp.extraStatPrice} installed = $${bp.extraStatsTotal.toLocaleString()} one-time` : '');
+  // Smart Signal live summary under its inputs (updates even with no equipment)
+  const ss = smartSignalCalc();
+  const ssMonthlyWrap = document.getElementById('ss-monthly-wrap');
+  if (ssMonthlyWrap) ssMonthlyWrap.style.display =
+    (smartSignalOn && document.getElementById('ss-show-monthly').checked) ? 'block' : 'none';
+  const ssSummaryEl = document.getElementById('ss-summary');
+  if (ssSummaryEl) {
+    ssSummaryEl.textContent = !ss ? '' : ss.invalid
+      ? 'Enter the thermostat count, install price, and monthly price.'
+      : `${ss.stats} thermostat${ss.stats > 1 ? 's' : ''} × $${ss.statPrice.toLocaleString()} = $${ss.statsTotal.toLocaleString()} one-time`
+        + (ss.showMonthly ? ` · $${fmtMo(ss.monthly)}/mo` : ' · monthly quoted separately');
   }
 
   // Add-on devices live summary under the quantity inputs
   const aoLive = addonRows();
-  const aoMonOn = addonMonitoring();
   const aoSummaryEl = document.getElementById('ao-summary');
   if (aoSummaryEl) {
     const aoCount = aoLive.reduce((s, a) => s + a.qty, 0);
     const aoTotal = aoLive.reduce((s, a) => s + a.qty * a.price, 0);
-    const parts = [];
-    if (aoLive.length) parts.push(`${aoCount} device${aoCount > 1 ? 's' : ''} · $${aoTotal.toLocaleString()} one-time`);
-    if (aoMonOn) parts.push('$25/mo monitoring');
-    aoSummaryEl.textContent = parts.length
-      ? parts.join(' + ') + ' — printed as a line-item page in the proposal'
+    aoSummaryEl.textContent = aoLive.length
+      ? `${aoCount} device${aoCount > 1 ? 's' : ''} · $${aoTotal.toLocaleString()} one-time — printed as a line-item page in the proposal`
       : '';
   }
 
@@ -985,29 +988,28 @@ function refresh() {
     </div>`;
   }
 
-  // ── SHIELD protection options preview (Better / Best) ──
-  if (bp && !bp.invalid) {
+  // ── Smart Signal preview ──
+  if (ss && !ss.invalid) {
     html += `<div class="preview-eq">
-      <div class="preview-eq-title">SHIELD Protection Options<span class="preview-eq-badge">Better / Best page</span></div>
+      <div class="preview-eq-title">Smart Signal<span class="preview-eq-badge">own page</span></div>
       <div style="border:1px solid var(--mid-blue);border-top:none;border-radius:0 0 6px 6px;padding:10px 14px;font-size:12px;color:#555;">
-        <strong>Better — Base+:</strong> $${bp.monthly}/mo · ${Number(bp.sqft).toLocaleString()} sq ft · ${bp.includedStats} thermostat${bp.includedStats > 1 ? 's' : ''} · monitoring, priority scheduling, safeguard visits, SHIELD Report<br>
-        <strong>Best — Premier:</strong> monitoring costed into the maintenance plan quoted above · adds scheduled maintenance, front-of-line service, CapEx planning, annual report
-        ${bp.extraStats ? `<br>${bp.extraStats} additional thermostat${bp.extraStats > 1 ? 's' : ''} @ $${bp.extraStatPrice} installed — $${bp.extraStatsTotal.toLocaleString()} one-time (either option)` : ''}
+        ${ss.stats} smart thermostat${ss.stats > 1 ? 's' : ''} × $${ss.statPrice.toLocaleString()} installed — <strong>$${ss.statsTotal.toLocaleString()} one-time</strong><br>
+        ${ss.showMonthly
+          ? `Monitoring: <strong>$${fmtMo(ss.monthly)}/month</strong>${ss.monthly < SS_STANDALONE_MONTHLY ? ` <span style="text-decoration:line-through;color:#999;">$${fmtMo(SS_STANDALONE_MONTHLY)}</span> with a SHIELD agreement` : ''}`
+          : 'Monthly monitoring — quoted separately (no $ shown)'}
       </div>
     </div>`;
   }
 
-  // ── Add-on devices preview (one-time line items + optional monitoring) ──
+  // ── Add-on devices preview (one-time line items) ──
   const aoPrev = addonRows();
-  const aoMonPrev = addonMonitoring();
-  if (aoPrev.length || aoMonPrev) {
+  if (aoPrev.length) {
     const aoTot = aoPrev.reduce((s, a) => s + a.qty * a.price, 0);
     html += `<div class="preview-eq">
-      <div class="preview-eq-title">Add-On Devices<span class="preview-eq-badge">${aoPrev.length ? 'one-time' : 'monthly'}</span></div>
+      <div class="preview-eq-title">Add-On Devices<span class="preview-eq-badge">one-time</span></div>
       <div style="border:1px solid var(--mid-blue);border-top:none;border-radius:0 0 6px 6px;padding:10px 14px;font-size:12px;color:#555;">
         ${aoPrev.map(a => `${a.qty} × ${a.label} — $${(a.qty * a.price).toLocaleString()}`).join('<br>')}
-        ${aoPrev.length ? `<br><strong>Total: $${aoTot.toLocaleString()} one-time</strong>` : ''}
-        ${aoMonPrev ? `${aoPrev.length ? '<br>' : ''}SHIELD device monitoring — <strong>$25/month</strong>` : ''}
+        <br><strong>Total: $${aoTot.toLocaleString()} one-time</strong>
       </div>
     </div>`;
   }
@@ -1036,7 +1038,7 @@ async function generate(preview) {
   if (active.length === 0) { toast('Select at least one equipment type.', 'error'); return; }
   if (!validateForm()) return;
   if (!customLabelOk()) return;
-  if (!basePlusOk()) return;
+  if (!smartSignalOk()) return;
 
   // Open the tab synchronously (inside the click) so popup blockers allow it
   let previewWin = null;
@@ -1075,9 +1077,8 @@ async function generate(preview) {
       surveyUnits: surveyPayloadUnits(),
       annualValue: parseFloat(document.getElementById('p-1-a').value) || 0,
       formState:  serializeForm(),
-      basePlus:   (() => { const b = basePlusCalc(); return b && !b.invalid ? b : null; })(),
+      smartSignal: (() => { const s = smartSignalCalc(); return s && !s.invalid ? s : null; })(),
       addons:     addonsPayload(),
-      addonMonitoring: addonMonitoring() ? { monthly: 25 } : null,
       preview:    !!preview,
     };
 
@@ -1134,7 +1135,7 @@ function clearAll() {
   applyPlanUI();
   calcHours = {};   // per-proposal hour overrides don't carry to the next quote
   calcSig = '';
-  applyBasePlusState(null);
+  applySmartSignalState(null);
   applyAddonsState(null);
   clearDraft();
   buildGrid();
@@ -1161,17 +1162,9 @@ function serializeForm() {
   // calcHours = this proposal's per-unit hour overrides from the calculator,
   // so Edit restores them and the Won tab can show the labor actually bid
   return { fields, eq, plans: { ...planEnabled }, calcHours: { ...calcHours },
-           bp: { on: basePlusOn, sqft: gv('bp-sqft'), extra: gv('bp-extra') },
-           ao: addonQtys(), aoMon: addonMonitoring() };
-}
-
-// Restore the SHIELD Base+ toggle + inputs from a saved {on, sqft, extra}
-function applyBasePlusState(bp) {
-  basePlusOn = !!(bp && bp.on);
-  document.getElementById('bp-on').checked = basePlusOn;
-  document.getElementById('bp-sqft').value = (bp && bp.sqft) || '';
-  document.getElementById('bp-extra').value = (bp && bp.extra) || 0;
-  document.getElementById('bp-fields').style.display = basePlusOn ? 'block' : 'none';
+           ss: { on: smartSignalOn, stats: gv('ss-stats'), statPrice: gv('ss-stat-price'),
+                 showMonthly: !!document.getElementById('ss-show-monthly').checked, monthly: gv('ss-monthly') },
+           ao: addonQtys() };
 }
 
 // Set equipment card state from a saved {id: {qty, visits, label?}} map
@@ -1194,7 +1187,7 @@ function saveDraft() {
       const hasContent = f.fields['inp-facility'] || f.fields['inp-address'] || f.fields['inp-contact']
         || f.fields['inp-additions'] || f.fields['inp-exclusions']
         || f.fields['p-1-q'] || f.fields['p-1-s'] || f.fields['p-1-a'] || Object.keys(f.eq).length
-        || Object.keys(f.ao || {}).length || f.aoMon;
+        || Object.keys(f.ao || {}).length || (f.ss && f.ss.on);
       if (!hasContent) { localStorage.removeItem(DRAFT_KEY); updateDraftStatus(null); return; }
       const payload = { ...f, savedAt: Date.now() };
       localStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
@@ -1216,8 +1209,8 @@ function restoreDraft() {
   applyPlanUI();
   calcHours = { ...(d.calcHours || {}) };
   calcSig = '';
-  applyBasePlusState(d.bp);
-  applyAddonsState(d.ao, d.aoMon);
+  applySmartSignalState(d.ss);
+  applyAddonsState(d.ao);
   updateDraftStatus(d.savedAt || null);
   return true;
 }
@@ -1305,37 +1298,57 @@ function applyPlanUI() {
   });
 }
 
-// ── SHIELD Base+ monitoring quote ──────────────────────────────────────────
-// $25 per started 5,000 sq ft block per month, one Smart Signal thermostat
-// included per block. Additional thermostats: $249 + 0.5 hr install labor
-// at the calculator's labor rate, one-time.
-let basePlusOn = false;
+// ── Smart Signal — smart thermostats + monitoring (replaced SHIELD Base+) ──
+// Editable per-thermostat install price (default $289, the with-agreement
+// rate) and monthly monitoring price (default $24.99). The monthly $ can be
+// hidden on the proposal ("quoted separately"). SS_STANDALONE_MONTHLY is the
+// no-agreement rate, struck through on the PDF when the quoted rate beats it.
+const SS_STANDALONE_MONTHLY = 99.99;
+let smartSignalOn = false;
 
-function toggleBasePlus(on) {
-  basePlusOn = on;
-  document.getElementById('bp-fields').style.display = on ? 'block' : 'none';
+// $24.99 → "24.99", $50 → "50"
+function fmtMo(n) { return Number.isInteger(n) ? n.toLocaleString() : n.toFixed(2); }
+
+function toggleSmartSignal(on) {
+  smartSignalOn = on;
+  document.getElementById('ss-fields').style.display = on ? 'block' : 'none';
   refresh();
 }
 
-function basePlusCalc() {
-  if (!basePlusOn) return null;
-  const sqft = parseFloat(gv('bp-sqft')) || 0;
-  if (sqft <= 0) return { invalid: true };
-  const blocks = Math.ceil(sqft / 5000);
-  const extraStats = Math.max(0, parseInt(gv('bp-extra')) || 0);
-  const labor = parseFloat(document.getElementById('as-labor').value) || 149;
-  const extraStatPrice = Math.round(249 + 0.5 * labor);
-  return { sqft, blocks, monthly: blocks * 25, includedStats: blocks, extraStats, extraStatPrice, extraStatsTotal: extraStats * extraStatPrice };
+function smartSignalCalc() {
+  if (!smartSignalOn) return null;
+  const stats = Math.max(0, parseInt(gv('ss-stats')) || 0);
+  const statPrice = parseFloat(gv('ss-stat-price')) || 0;
+  const showMonthly = !!document.getElementById('ss-show-monthly').checked;
+  const monthly = parseFloat(gv('ss-monthly')) || 0;
+  if (stats <= 0 || statPrice <= 0 || (showMonthly && monthly <= 0)) return { invalid: true };
+  return { stats, statPrice, statsTotal: stats * statPrice, showMonthly, monthly: showMonthly ? monthly : null };
 }
 
-// Base+ needs a square footage before the quote can leave the building
-function basePlusOk() {
-  const bp = basePlusCalc();
-  if (!bp || !bp.invalid) return true;
-  toast('Enter the building square footage for SHIELD Base+.', 'error');
-  const el = document.getElementById('bp-sqft');
-  if (el) { el.classList.add('invalid'); el.focus(); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+// Smart Signal needs its numbers before the quote can leave the building
+function smartSignalOk() {
+  const ss = smartSignalCalc();
+  if (!ss || !ss.invalid) return true;
+  toast('Smart Signal needs a thermostat count, install price, and monthly price (or hide the monthly).', 'error');
+  const needMonthly = document.getElementById('ss-show-monthly').checked;
+  const bad = ['ss-stats', 'ss-stat-price', 'ss-monthly']
+    .filter(id => id !== 'ss-monthly' || needMonthly)
+    .map(id => document.getElementById(id))
+    .find(el => el && (parseFloat(el.value) || 0) <= 0);
+  if (bad) { bad.classList.add('invalid'); bad.focus(); bad.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
   return false;
+}
+
+// Restore the Smart Signal toggle + inputs from saved raw values
+// ({on, stats, statPrice, showMonthly, monthly}; null = off with defaults)
+function applySmartSignalState(ss) {
+  smartSignalOn = !!(ss && ss.on);
+  document.getElementById('ss-on').checked = smartSignalOn;
+  document.getElementById('ss-stats').value = (ss && ss.stats) || '';
+  document.getElementById('ss-stat-price').value = (ss && ss.statPrice !== '' && ss.statPrice != null) ? ss.statPrice : 289;
+  document.getElementById('ss-show-monthly').checked = ss ? !!ss.showMonthly : true;
+  document.getElementById('ss-monthly').value = (ss && ss.monthly !== '' && ss.monthly != null) ? ss.monthly : 24.99;
+  document.getElementById('ss-fields').style.display = smartSignalOn ? 'block' : 'none';
 }
 
 // ── Add-on devices — one-time installed smart devices with quantities ──────
@@ -1382,20 +1395,12 @@ function addonQtys() {
   return m;
 }
 
-// Optional $25/month SHIELD device monitoring rider on the add-ons quote
-function addonMonitoring() {
-  const el = document.getElementById('ao-mon');
-  return !!(el && el.checked);
-}
-
-// Restore quantities + monitoring checkbox from a saved state (null clears all)
-function applyAddonsState(ao, mon) {
+// Restore quantities from a saved {id: qty} map (null clears all)
+function applyAddonsState(ao) {
   ADDON_CATALOG.forEach(a => {
     const el = document.getElementById('ao-' + a.id);
     if (el) el.value = (ao && ao[a.id]) || '';
   });
-  const m = document.getElementById('ao-mon');
-  if (m) m.checked = !!mon;
 }
 
 function getPriceTable() {
@@ -2384,8 +2389,8 @@ function editProposal(p) {
   applyPlanUI();
   calcHours = { ...(f.calcHours || {}) };  // restore the hours this quote was bid with
   calcSig = '';
-  applyBasePlusState(f.bp);
-  applyAddonsState(f.ao, f.aoMon);
+  applySmartSignalState(f.ss);
+  applyAddonsState(f.ao);
   buildGrid();
   document.querySelectorAll('.invalid').forEach(el => el.classList.remove('invalid'));
   calcPriceTable(); // recomputes 3/5-yr cells, refreshes preview, saves draft
@@ -2433,7 +2438,7 @@ function openDSModal() {
   if (active.length === 0) { toast('Select at least one equipment type first.', 'error'); return; }
   if (!validateForm()) return;
   if (!customLabelOk()) return;
-  if (!basePlusOk()) return;
+  if (!smartSignalOk()) return;
   _dsPropData = null;
   document.getElementById('ds-customer-name').value  = gv('inp-contact');
   document.getElementById('ds-customer-email').value = stSelectedEmail || '';
@@ -2495,9 +2500,8 @@ async function sendDocuSign() {
           surveyUnits: surveyPayloadUnits(),
           customerName, customerEmail,
           formState: serializeForm(),
-          basePlus: (() => { const b = basePlusCalc(); return b && !b.invalid ? b : null; })(),
+          smartSignal: (() => { const s = smartSignalCalc(); return s && !s.invalid ? s : null; })(),
           addons: addonsPayload(),
-          addonMonitoring: addonMonitoring() ? { monthly: 25 } : null,
         }),
       });
     }
@@ -3001,6 +3005,7 @@ function renderWonTab() {
       <div class="my-prop-contact">${esc(p.contact)||''}${p.salesName ? ' · ' + esc(p.salesName) : ''}</div>
       ${opt ? `<div class="my-prop-contact" style="color:var(--blue);font-weight:500;">${esc(opt)}${pay ? ' · ' + esc(pay) : ''}</div>` : ''}
       ${(() => { const bh = wonBidHours(p); return bh ? `<div class="my-prop-contact">&#9201; ${esc(bh.parts.join(' · '))} &middot; ${bh.year} hrs/yr</div>` : ''; })()}
+      ${p.smartSignal && p.smartSignal.stats ? `<div class="my-prop-contact" style="color:var(--blue);">&#128246; Smart Signal · ${p.smartSignal.stats} stat${p.smartSignal.stats > 1 ? 's' : ''} · $${Number(p.smartSignal.statsTotal || 0).toLocaleString()} install${p.smartSignal.monthly ? ` · $${p.smartSignal.monthly}/mo` : ''}</div>` : ''}
       ${p.basePlus && p.basePlus.monthly ? `<div class="my-prop-contact" style="color:var(--blue);">&#128737; SHIELD Base+ · $${Number(p.basePlus.monthly).toLocaleString()}/mo · ${(p.basePlus.includedStats || 0) + (p.basePlus.extraStats || 0)} thermostats</div>` : ''}
       ${(Array.isArray(p.addons) && p.addons.length) || (p.addonMonitoring && p.addonMonitoring.monthly) ? (() => { const rows = Array.isArray(p.addons) ? p.addons : []; const n = rows.reduce((s,a) => s + (a.qty||0), 0); const t = rows.reduce((s,a) => s + (a.qty||0) * (a.price||0), 0); const bits = []; if (n) bits.push(`${n} device${n > 1 ? 's' : ''} · $${t.toLocaleString()} one-time`); if (p.addonMonitoring && p.addonMonitoring.monthly) bits.push(`$${Number(p.addonMonitoring.monthly).toLocaleString()}/mo monitoring`); return `<div class="my-prop-contact" style="color:var(--blue);">&#128268; Add-ons · ${bits.join(' · ')}</div>`; })() : ''}
       ${renew}

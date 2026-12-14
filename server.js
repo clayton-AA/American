@@ -906,61 +906,22 @@ function buildHTML(data) {
     </div>`;
   }).join('');
 
-  // ── SHIELD protection options — Better/Best comparison page AFTER the
-  // signature page, so the hand-tuned DocuSign page-3 coordinates never
-  // shift. Base+ = monitoring only; Premier = Base+ plus the maintenance
-  // agreement quoted in this proposal (mirrors the SHIELD sales sheet). ────
-  const bp = data.basePlus;
-  const bpCheck = (txt) => `<div class="bp-li"><span class="bp-check">&#10003;</span><span>${txt}</span></div>`;
-  const basePlusHTML = bp && bp.monthly ? `
-<div class="page-break"></div>
-<div class="doc-header">
-  <img src="data:image/png;base64,${LOGO_B64}" alt="American Air">
-  <div class="header-right">Facility: <strong>${facility}</strong> &nbsp;|&nbsp; Date: <strong>${date}</strong></div>
-</div>
-<div class="scope-hero">
-  <h2>SHIELD Protection Options</h2>
-  <p>Two ways to protect your building &mdash; ${Number(bp.sqft).toLocaleString()} sq ft. Choose the level of coverage that fits.</p>
-</div>
-<div class="bp-grid">
-  <div class="bp-card">
-    <div class="bp-card-tier">Better</div>
-    <div class="bp-card-head">
-      <div class="bp-card-name">SHIELD Base+</div>
-      <div class="bp-card-tag">Essential Protection</div>
-      <div class="bp-card-price">$${Number(bp.monthly).toLocaleString()}<span style="font-size:11px;font-weight:400;color:#777;">/month</span></div>
-      <div class="bp-card-price-sub">${bp.includedStats} Smart Signal thermostat${bp.includedStats > 1 ? 's' : ''} included</div>
-    </div>
-    <div class="bp-card-body">
-      ${bpCheck('Smart Signal thermostats — connected comfort control and visibility')}
-      ${bpCheck('24/7 remote monitoring — trouble spotted early')}
-      ${bpCheck('Priority scheduling — ahead of standard requests')}
-      ${bpCheck('Safeguard visits — HVAC, plumbing &amp; electrical safety checks')}
-      ${bpCheck('SHIELD Report — documented condition of your systems')}
-      <div class="bp-li bp-not"><span class="bp-check">&#10007;</span><span>Equipment maintenance not included</span></div>
-    </div>
-  </div>
-  <div class="bp-card best">
-    <div class="bp-card-tier">Best &mdash; Most Protection</div>
-    <div class="bp-card-head">
-      <div class="bp-card-name">SHIELD Premier</div>
-      <div class="bp-card-tag">Complete Coverage</div>
-      <div class="bp-card-price" style="font-size:16px;">Priced with your maintenance agreement</div>
-      <div class="bp-card-price-sub">monitoring included &mdash; see the Service Agreement Options page</div>
-    </div>
-    <div class="bp-card-body">
-      <div class="bp-li bp-plus-head">Everything in Base+, plus:</div>
-      ${bpCheck('Ongoing maintenance of all covered equipment per the schedule in this agreement')}
-      ${bpCheck('Front-of-line scheduling — your call goes to the top of the board')}
-      ${bpCheck('CapEx planning — a replacement roadmap to budget ahead')}
-      ${bpCheck('Annual report — yearly review of systems, history &amp; what comes next')}
-    </div>
-  </div>
-</div>
-${bp.extraStats ? `
-<div class="bp-shared">${bp.extraStats} additional Smart Signal thermostat${bp.extraStats > 1 ? 's' : ''} beyond the ${bp.includedStats} included &mdash; $${bp.extraStatPrice} each installed (about 30 minutes per thermostat): <strong>$${Number(bp.extraStatsTotal).toLocaleString()} one-time</strong>. Applies to either option.</div>` : ''}
-<p style="font-size:10px;color:#777;font-style:italic;margin-top:10px;">Base+ is billed monthly. With SHIELD Premier, monitoring is included in your maintenance agreement pricing &mdash; select your plan on the Service Agreement Options page.</p>
-` : '';
+  // ── Smart Signal — thermostats + monitoring page AFTER the signature page,
+  // so the hand-tuned DocuSign page-3 coordinates never shift. Replaced the
+  // SHIELD Base+ Better/Best page 2026-12-14. All numbers arrive from the
+  // client (editable per deal); SS_STANDALONE_MONTHLY is the no-agreement
+  // rate, shown struck through when the quoted monthly beats it. ───────────
+  const SS_STANDALONE_MONTHLY = 99.99;
+  const fmtMo = (n) => Number.isInteger(n) ? n.toLocaleString() : n.toFixed(2);
+  const ssIn = data.smartSignal;
+  const ss = ssIn && Number(ssIn.stats) > 0 && Number(ssIn.statPrice) > 0 ? {
+    stats:      Math.round(Number(ssIn.stats)),
+    statPrice:  Math.max(0, Number(ssIn.statPrice)),
+    showMonthly: !!ssIn.showMonthly && Number(ssIn.monthly) > 0,
+    monthly:    Number(ssIn.monthly) || 0,
+  } : null;
+  if (ss) ss.statsTotal = ss.stats * ss.statPrice;
+  // (smartSignalHTML is assembled below, after the add-ons rows it references)
 
   // ── Smart device add-ons — one-time installed line items on their own page,
   // also AFTER the signature page so the DocuSign page-3 tab coordinates
@@ -969,10 +930,7 @@ ${bp.extraStats ? `
     .map(a => ({ label: String(a.label || '').trim(), price: Math.max(0, Number(a.price) || 0), qty: Math.max(0, Math.round(Number(a.qty) || 0)) }))
     .filter(a => a.label && a.qty > 0);
   const aoTotal = aoRows.reduce((s, a) => s + a.qty * a.price, 0);
-  // Optional monitoring rider — a flat monthly service charge for the devices
-  const aoMon = data.addonMonitoring && Number(data.addonMonitoring.monthly) > 0
-    ? Math.round(Number(data.addonMonitoring.monthly)) : 0;
-  const addonsHTML = (aoRows.length || aoMon) ? `
+  const addonsHTML = aoRows.length ? `
 <div class="page-break"></div>
 <div class="doc-header">
   <img src="data:image/png;base64,${LOGO_B64}" alt="American Air">
@@ -982,18 +940,65 @@ ${bp.extraStats ? `
   <h2>Smart Device Add-Ons</h2>
   <p>Optional protection &amp; control devices for ${facility}, installed by American Air. Billed separately from the service agreement amount.</p>
 </div>
-${aoRows.length ? `
 <table class="ao-table">
   <thead><tr><th>Device</th><th class="num">Qty</th><th class="num">Unit Price</th><th class="num">Total</th></tr></thead>
   <tbody>
     ${aoRows.map(a => `<tr><td>${escHtml(a.label)}</td><td class="num">${a.qty}</td><td class="num">$${a.price.toLocaleString()}</td><td class="num">$${(a.qty * a.price).toLocaleString()}</td></tr>`).join('')}
   </tbody>
   <tfoot><tr><td colspan="3">Add-Ons Total &mdash; one-time</td><td class="num">$${aoTotal.toLocaleString()}</td></tr></tfoot>
-</table>` : ''}
-${aoMon ? `
-<div class="bp-shared">SHIELD device monitoring &mdash; <strong>$${aoMon.toLocaleString()}/month</strong>. Connects ${aoRows.length ? 'the devices above' : 'your smart devices'} to the SHIELD monitoring platform &mdash; alerts, remote visibility, and trouble spotted early. Billed monthly, separate from the one-time device pricing.</div>` : ''}
-${aoRows.length ? `
-<p style="font-size:10px;color:#777;font-style:italic;margin-top:10px;">Devices are installed and connected by American Air and tie into the SHIELD monitoring platform where applicable. Add-on pricing is invoiced once at installation${aoMon ? '; monitoring is billed monthly' : ''}.</p>` : ''}
+</table>
+<p style="font-size:10px;color:#777;font-style:italic;margin-top:10px;">Devices are installed and connected by American Air and tie into the Smart Signal platform where applicable. Add-on pricing is invoiced once at installation.</p>
+` : '';
+
+  // ── Smart Signal page markup (depends on aoRows for its cross-reference) ──
+  const ssItem = (title, body) => `
+    <div class="ss-item"><span class="ss-check">&#10003;</span><div>
+      <div class="ss-item-title">${title}</div>
+      <div class="ss-item-body">${body}</div>
+    </div></div>`;
+  const ssStrike = ss && ss.showMonthly && ss.monthly < SS_STANDALONE_MONTHLY;
+  const smartSignalHTML = ss ? `
+<div class="page-break"></div>
+<div class="doc-header">
+  <img src="data:image/png;base64,${LOGO_B64}" alt="American Air">
+  <div class="header-right">Facility: <strong>${facility}</strong> &nbsp;|&nbsp; Date: <strong>${date}</strong></div>
+</div>
+<div class="scope-hero">
+  <h2>Smart Signal</h2>
+  <p>Smart thermostats, monitoring and safeguards &mdash; one platform for the whole building.</p>
+</div>
+<p class="ss-intro">Smart Signal puts your heating and cooling on a single dashboard your team can check and change
+from anywhere &mdash; powered by Building 36, an Alarm.com company, and watched over by American Air.</p>
+<div class="ss-grid">
+  ${ssItem('The thermostat is the hub', 'A color touchscreen in every room with the smart hub built in &mdash; nothing extra to buy, and a dedicated cellular connection that doesn&rsquo;t rely on your WiFi.')}
+  ${ssItem('The whole building on one screen', 'Every room&rsquo;s temperature, mode and schedule in one app. Adjust from anywhere, and set back rooms that are closed.')}
+  ${ssItem('If anything goes wrong, you hear about it &mdash; so do we', 'The same alert reaches your team and American Air, so a small issue gets attention before it becomes an emergency.')}
+  ${ssItem('Electrical, HVAC &amp; plumbing safeguards', 'Safety checks across the systems Smart Signal watches, protecting the building between visits.')}
+  ${ssItem('Works with your equipment', 'Fits nearly all 24-volt systems &mdash; forced air, heat pump and dual fuel.')}
+  ${ssItem('Room to grow', 'Automatic water shutoff, cameras, door locks and lighting run on the same platform &mdash; quoted separately when you&rsquo;re ready.')}
+</div>
+<div class="ss-price-head">Simple Pricing</div>
+<div class="ss-price-grid">
+  <div class="ss-price-card">
+    <div class="ss-price-num">$${ss.statPrice.toLocaleString()}</div>
+    <div class="ss-price-label">per thermostat, installed</div>
+    <div class="ss-price-sub">${ss.stats} thermostat${ss.stats > 1 ? 's' : ''} &times; $${ss.statPrice.toLocaleString()} = <strong>$${ss.statsTotal.toLocaleString()} one-time</strong></div>
+  </div>
+  ${ss.showMonthly ? `
+  <div class="ss-price-card mo">
+    <div class="ss-price-num">${ssStrike ? `<span class="ss-strike">$${fmtMo(SS_STANDALONE_MONTHLY)}</span> ` : ''}$${fmtMo(ss.monthly)}<span>/month</span></div>
+    <div class="ss-price-label">${ssStrike ? 'your rate with a SHIELD agreement' : 'one monthly price covers every thermostat'}</div>
+    <div class="ss-price-sub">${ssStrike ? 'one monthly price covers every thermostat' : 'monitoring, alerts &amp; the dashboard'} &mdash; <strong>billed monthly</strong></div>
+  </div>` : `
+  <div class="ss-price-card">
+    <div class="ss-price-incl">Monthly monitoring service</div>
+    <div class="ss-price-label">quoted separately</div>
+    <div class="ss-price-sub">one monthly price covers every thermostat &mdash; <strong>ask your American Air rep</strong></div>
+  </div>`}
+</div>
+<div class="bp-shared">Thermostat count is confirmed on the site walk. Automatic water shutoff, cameras, door locks
+and lighting are quoted separately${aoRows.length ? ' &mdash; see the Smart Device Add-Ons page' : ''}.</div>
+<p style="font-size:10px;color:#777;font-style:italic;margin-top:10px;">Smart Signal is an optional add-on to this agreement and may be accepted with any service plan.</p>
 ` : '';
 
   const tcHTML = TC_SECTIONS.map(s => `
@@ -1152,23 +1157,24 @@ ${aoRows.length ? `
   .payment-opt { color: #555; }
   .payment-opt.selected { font-weight: 500; color: #1B3A6B; }
 
-  /* ── SHIELD Base+ / Premier comparison ── */
-  .bp-grid { display: flex; gap: 14px; margin-top: 4px; }
-  .bp-card { flex: 1; border: 1.5px solid #C9D6EA; border-radius: 8px; overflow: hidden; }
-  .bp-card.best { border-color: #1B3A6B; box-shadow: 0 2px 10px rgba(27,58,107,0.12); }
-  .bp-card-tier { font-size: 9px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; text-align: center; padding: 4px 0; background: #E8EEF7; color: #1B3A6B; }
-  .bp-card.best .bp-card-tier { background: #1B3A6B; color: white; }
-  .bp-card-head { text-align: center; padding: 12px 14px 10px; border-bottom: 1px solid #E3EAF4; }
-  .bp-card-name { font-family: 'Playfair Display', serif; font-size: 16px; color: #1B3A6B; }
-  .bp-card-tag { font-size: 9.5px; color: #777; text-transform: uppercase; letter-spacing: 0.8px; margin-top: 2px; }
-  .bp-card-price { font-size: 19px; font-weight: 700; color: #1B3A6B; margin-top: 8px; }
-  .bp-card-price-sub { font-size: 9.5px; color: #777; margin-top: 2px; }
-  .bp-card-body { padding: 10px 14px 12px; }
-  .bp-li { display: flex; gap: 7px; font-size: 10.5px; color: #333; padding: 3.5px 0; align-items: baseline; }
-  .bp-li .bp-check { color: #2e7d32; font-weight: 700; flex-shrink: 0; }
-  .bp-li.bp-not { color: #999; }
-  .bp-li.bp-not .bp-check { color: #bbb; }
-  .bp-li.bp-plus-head { font-weight: 600; color: #1B3A6B; font-size: 10.5px; padding-top: 6px; }
+  /* ── Smart Signal page ── */
+  .ss-intro { font-size: 11px; color: #444; line-height: 1.6; margin: 14px 0; }
+  .ss-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
+  .ss-item { display: flex; gap: 8px; align-items: flex-start; border: 1px solid #E3EAF4; border-radius: 7px; padding: 9px 11px; }
+  .ss-check { color: #2e7d32; font-weight: 700; flex-shrink: 0; font-size: 11px; margin-top: 1px; }
+  .ss-item-title { font-weight: 700; color: #1B3A6B; font-size: 10.5px; margin-bottom: 2px; }
+  .ss-item-body { font-size: 10px; color: #555; line-height: 1.45; }
+  .ss-price-head { font-size: 9px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #1B3A6B; margin: 16px 0 8px; }
+  .ss-price-grid { display: flex; gap: 14px; }
+  .ss-price-card { flex: 1; border: 1.5px solid #C9D6EA; border-radius: 8px; text-align: center; padding: 16px 14px 13px; }
+  .ss-price-card.mo { border-color: #1B3A6B; box-shadow: 0 2px 10px rgba(27,58,107,0.12); }
+  .ss-price-num { font-size: 26px; font-weight: 700; color: #1B3A6B; }
+  .ss-price-num span { font-size: 12px; font-weight: 400; color: #777; }
+  .ss-strike { font-size: 15px; font-weight: 500; color: #999; text-decoration: line-through; margin-right: 5px; }
+  .ss-price-incl { font-size: 17px; font-weight: 500; color: #555; line-height: 1.3; padding-top: 5px; }
+  .ss-price-label { font-size: 10px; color: #555; margin-top: 3px; }
+  .ss-price-sub { font-size: 10px; color: #444; margin-top: 8px; padding-top: 8px; border-top: 1px solid #E3EAF4; }
+  .ss-price-sub strong { color: #1B3A6B; }
   .bp-shared { margin-top: 12px; font-size: 10.5px; color: #444; background: #F4F7FC; border: 1px solid #E3EAF4; border-radius: 6px; padding: 9px 12px; }
   .initial-row { font-size: 11px; color: #555; margin-top: 6px; }
 
@@ -1315,7 +1321,7 @@ ${pricingTableHTML}
 </div>
 </div><!-- end keep-together -->
 
-${basePlusHTML}
+${smartSignalHTML}
 
 ${addonsHTML}
 
@@ -1608,9 +1614,8 @@ app.post('/generate', async (req, res) => {
         annualValue:    data.annualValue || 0,
         plans:          enabledPlanKeys(data.priceTable),
         formState:      data.formState || null,
-        basePlus:       data.basePlus || null,
+        smartSignal:    data.smartSignal || null,
         addons:         data.addons || null,
-        addonMonitoring: data.addonMonitoring || null,
         status:         'open',
         generatedAt:    new Date().toISOString(),
       });
@@ -1902,7 +1907,7 @@ app.post('/send-docusign', async (req, res) => {
     try {
       let log = []; try { log = JSON.parse(fs.readFileSync(LOG_FILE,'utf8')); } catch(e) {}
       const eq = data.equipment.map(e => { const eq = EQ_CATALOG[e.id]; if (eq) return `${e.qty}x ${eq.name}` + (e.heads ? ` (${e.heads} heads)` : ''); if (e.id === 'custom') return `${e.qty}x ${(e.label || '').trim() || 'Custom Equipment'}`; return e.id; }).join(', ');
-      log.unshift({ proposalNumber:data.proposalNumber, facility:data.facility, contact:data.contact, salesName:data.salesName, salesPhone:data.salesPhone, salesEmail:data.salesEmail, date:data.date, equipment:eq, plans:enabledPlanKeys(data.priceTable), formState:data.formState || null, basePlus:data.basePlus || null, addons:data.addons || null, addonMonitoring:data.addonMonitoring || null, sentViaDocuSign:true, customerEmail:data.customerEmail, generatedAt:new Date().toISOString() });
+      log.unshift({ proposalNumber:data.proposalNumber, facility:data.facility, contact:data.contact, salesName:data.salesName, salesPhone:data.salesPhone, salesEmail:data.salesEmail, date:data.date, equipment:eq, plans:enabledPlanKeys(data.priceTable), formState:data.formState || null, smartSignal:data.smartSignal || null, addons:data.addons || null, sentViaDocuSign:true, customerEmail:data.customerEmail, generatedAt:new Date().toISOString() });
       fs.writeFileSync(LOG_FILE, JSON.stringify(log,null,2));
     } catch(e) { console.error('Log error:',e.message); }
     const envelopeId = await createDSEnvelope({ pdfBuffer:Buffer.from(pdf), filename, customerName:data.customerName||data.contact, customerEmail:data.customerEmail, repName:data.salesName, repEmail:'Clayton@americanairinc.com', date:data.date, plans:enabledPlanKeys(data.priceTable) });
